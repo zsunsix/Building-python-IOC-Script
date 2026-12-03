@@ -1,0 +1,15 @@
+title: PowerShell com comando codificado
+id: 5b1c3a7e-0000-4000-8000-000000000001
+status: experimental
+description: Execução de PowerShell com -EncodedCommand, comum em malware.
+level: high
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection:
+    process|endswith: powershell.exe
+    command_line|contains:
+      - "-enc"
+      - "-encodedcommand"
+  condition: selection
