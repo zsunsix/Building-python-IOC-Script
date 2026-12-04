@@ -45,7 +45,9 @@ def build_feeds(settings: Settings, client: httpx.Client | None = None) -> list[
 
 
 def upsert_iocs(db: Session, entries: list[IOCEntry]) -> tuple[int, int]:
-    """Insere IOCs novos e sobe a confiança dos existentes. Devolve (novos, atualizados)."""
+    """Insere IOCs globais (tenant_id nulo) e sobe a confiança dos existentes.
+
+    Devolve (novos, atualizados)."""
     created = updated = 0
     by_type: dict[str, list[IOCEntry]] = {}
     for e in entries:

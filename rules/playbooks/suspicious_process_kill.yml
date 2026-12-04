@@ -1,0 +1,11 @@
+name: Matar processo suspeito
+description: >
+  Reverse shell ou PowerShell codificado detectado por Sigma: abre caso e propõe
+  encerrar o processo (com aprovação).
+trigger:
+  min_severity: high
+  engines: [sigma]
+  event_types: [process]
+actions:
+  - type: create_case
+  - type: kill_process

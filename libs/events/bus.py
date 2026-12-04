@@ -16,7 +16,10 @@ TOPICS = (TOPIC_RAW_EVENTS, TOPIC_DETECTIONS, TOPIC_ALERTS, TOPIC_RESPONSE)
 
 class EventBus(Protocol):
     def publish(self, topic: str, message: dict[str, Any]) -> None: ...
-    def consume(self, topic: str, group_id: str) -> Iterator[dict[str, Any]]: ...
+    def consume(self, topic: str, group_id: str) -> Iterator[dict[str, Any] | None]:
+        """Gera mensagens. O KafkaBus gera None quando fica ~1 s ocioso, para o consumidor
+        poder fazer tarefas periódicas (ex.: descarregar buffers)."""
+        ...
 
 
 class InMemoryBus:
@@ -56,8 +59,14 @@ class KafkaBus:
             auto_offset_reset="earliest",
             value_deserializer=lambda b: json.loads(b.decode()),
         )
-        for record in consumer:  # bloqueia esperando mensagens
-            yield record.value
+        while True:
+            batches = consumer.poll(timeout_ms=1000)
+            if not batches:
+                yield None
+                continue
+            for records in batches.values():
+                for record in records:
+                    yield record.value
 
 
 def build_bus(settings: Settings) -> EventBus:

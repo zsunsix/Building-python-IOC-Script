@@ -32,6 +32,7 @@ class UserIn(BaseModel):
     username: str = Field(min_length=3, max_length=64)
     password: str = Field(min_length=12)
     role: Role = Role.VIEWER
+    tenant_id: int | None = None
 
 
 class IOCIn(BaseModel):
@@ -44,6 +45,7 @@ class IOCIn(BaseModel):
 class IOCOut(IOCIn):
     model_config = ConfigDict(from_attributes=True)
     id: int
+    tenant_id: int | None
     created_at: datetime
 
 
@@ -59,7 +61,13 @@ class AlertIn(BaseModel):
 class AlertOut(AlertIn):
     model_config = ConfigDict(from_attributes=True)
     id: int
+    status: str
+    case_id: int | None
     created_at: datetime
+
+
+class AlertUpdate(BaseModel):
+    status: Literal["new", "acknowledged", "closed"]
 
 
 class AgentIn(BaseModel):

@@ -61,6 +61,10 @@ class Settings(BaseSettings):
     ml_enabled: bool = True
     ml_min_host_events: int = 500
 
+    # SOAR (Fase 4)
+    playbooks_dir: str = "rules/playbooks"
+    soar_webhook_url: str | None = None
+
 
 @lru_cache
 def get_settings() -> Settings:

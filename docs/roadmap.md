@@ -37,10 +37,28 @@
       de um aquecimento) e outlier de linha de comando por processo (z-score de tamanho e
       entropia). Estado no Redis. Scores baixos de propósito: somam risco com outros motores.
 
-## Fase 4
-SOAR (playbooks no tópico `response`), Threat Hunting, Case Management, Multi-tenant.
+## Fase 4 (concluída)
+- [x] Migrações Alembic (`libs/storage/migrations`), aplicadas na subida. Bancos das fases 1-3
+      são reconhecidos e atualizados sem perder dados.
+- [x] Multi-tenant: tabela `tenants`, `tenant_id` em usuários, alertas, agentes, IOCs, casos,
+      ações e auditoria. O tenant vem sempre do usuário autenticado. IOCs de feeds são globais.
+      Superusuário da plataforma cria tenants (`POST /tenants`).
+- [x] Gestão de casos: `/cases` com vínculo de alertas, comentários, responsável e status;
+      fechar o caso fecha os alertas. Alertas ganharam status (new/acknowledged/closed).
+- [x] SOAR: playbooks YAML em `rules/playbooks` (gatilho por severidade, risco, motor, regra,
+      tipo de evento) com ações create_case, block_ioc, notify_webhook, isolate_host,
+      unisolate_host e kill_process. Ações no endpoint exigem aprovação de manager por padrão.
+- [x] Resposta no agente (`--allow-response`): mata processo conferindo o executável e
+      recusando processos críticos; isola host via iptables (Linux) ou netsh (Windows),
+      mantendo a API acessível para desfazer. macOS ainda não isola.
+- [x] Threat hunting: worker indexa todos os eventos em `xdr-events-<tenant>` (OpenSearch);
+      `/hunt/query` (Lucene), `/hunt/sigma` (regra Sigma retroativa) e buscas salvas.
+
+## Próximos passos sugeridos
+Dashboard web, SSO (OIDC/SAML), retenção e ILM dos índices, credencial própria para agentes
+(mTLS), playbooks por tenant via API, testes de carga e hardening/pentest antes de produção.
 
 ## Antes de produção
-Hardening, pentest, cobertura de testes alta, migrações Alembic, credencial própria para
+Hardening, pentest, cobertura de testes alta, credencial própria para
 agentes (mTLS), cifrar segredos MFA em repouso, rate limiting no login, observabilidade
 exportando para um coletor OTLP.

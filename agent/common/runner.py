@@ -15,6 +15,7 @@ import time
 import httpx
 
 from agent.common.collector import FileScanner, build_events, os_name
+from agent.common.response import execute
 
 
 def main(expected_os: str, extra_collector=None) -> None:
@@ -22,6 +23,12 @@ def main(expected_os: str, extra_collector=None) -> None:
     parser.add_argument("--agent-id", default=os.getenv("XDR_AGENT_ID", socket.gethostname()))
     parser.add_argument("--interval", type=int, default=int(os.getenv("XDR_INTERVAL", "60")))
     parser.add_argument("--once", action="store_true", help="coleta uma vez e sai")
+    parser.add_argument(
+        "--allow-response",
+        action="store_true",
+        default=os.getenv("XDR_ALLOW_RESPONSE") == "true",
+        help="permite executar ações de resposta aprovadas (isolar host, matar processo)",
+    )
     parser.add_argument("--no-hash", action="store_true", help="não calcula SHA-256 dos executáveis")
     parser.add_argument(
         "--yara-rules",
@@ -52,9 +59,29 @@ def main(expected_os: str, extra_collector=None) -> None:
         if api:
             r = httpx.post(f"{api}/events", json=events, headers=headers, timeout=30)
             print(f"{len(events)} eventos enviados: HTTP {r.status_code}")
+            process_responses(api, headers, args.agent_id, args.allow_response)
         else:
             print(json.dumps(events[:20], indent=2, default=str))
             print(f"... {len(events)} eventos coletados (defina XDR_API_URL para enviar)")
         if args.once:
             break
         time.sleep(args.interval)
+
+
+def process_responses(api: str, headers: dict, agent_id: str, allowed: bool) -> None:
+    """Busca ações aprovadas para este agente, executa e devolve o resultado."""
+    try:
+        r = httpx.get(f"{api}/response/agent/{agent_id}/pending", headers=headers, timeout=30)
+        r.raise_for_status()
+    except httpx.HTTPError as exc:
+        print(f"Falha ao buscar ações de resposta: {exc}")
+        return
+    for action in r.json():
+        ok, output = execute(action, api, allowed)
+        print(f"Ação {action['id']} {action['action']}: {'ok' if ok else 'falhou'} - {output}")
+        httpx.post(
+            f"{api}/response/actions/{action['id']}/result",
+            json={"success": ok, "output": output},
+            headers=headers,
+            timeout=30,
+        )
