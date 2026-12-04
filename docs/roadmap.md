@@ -8,12 +8,19 @@
 - [x] Worker de detecção com risk score
 - [x] OpenSearch (indexação de alertas)
 - [x] Agentes psutil (Windows, Linux, macOS)
-- [~] Redis: no compose, ainda sem uso no código (cache/rate limit)
-- [~] YARA: engine funcional, ainda não plugado ao worker (precisa de coleta de arquivos)
-- [~] Sigma: stub com subconjunto mínimo
 
-## Fase 2
-YARA completa, Sigma completa (pySigma), MISP, OTX, TAXII, VirusTotal.
+## Fase 2 (concluída)
+- [x] Sigma completa: regras lidas pelo pySigma e avaliadas no stream (AND/OR/NOT, `1 of`, `all of`,
+      curingas, contains/startswith/endswith/all/re/cidr/windash/exists/gt/lt/fieldref/cased),
+      filtro por `logsource.product` e mapeamento de campos Sysmon. Fora: correlações (`count() by`).
+- [x] YARA completa: agente calcula SHA-256 e escaneia executáveis no endpoint (`--yara-rules`),
+      worker transforma os matches em alertas, API `POST /scan` para upload de amostras;
+      score vem de `meta: severity`/`score` da regra.
+- [x] MISP (`/attributes/restSearch`, to_ids), OTX (pulses assinados), TAXII 2.1 (indicadores STIX):
+      serviço `intel` sincroniza para a tabela `iocs`, incremental, com estado por feed.
+- [x] VirusTotal v3: `GET /enrich/{tipo}/{valor}` e no `/scan`, com cache no Redis (24 h) e
+      tratamento do limite de 4 consultas/min.
+- Tipos de IOC suportados pelos feeds: ip, domain, hash. URLs ainda são ignoradas.
 
 ## Fase 3
 ETW, Sysmon, DGA, JA3, ML.

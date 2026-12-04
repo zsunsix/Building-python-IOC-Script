@@ -48,4 +48,4 @@ jobs:
           git -c http.extraheader="Authorization: basic $AUTH" fetch --depth 1 origin "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
       - run: cp .env.example .env && docker compose config -q
-      - run: docker compose build api worker
+      - run: docker compose build api worker intel

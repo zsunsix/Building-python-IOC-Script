@@ -1,0 +1,25 @@
+title: Conexão de saída para porta típica de C2 em rede pública
+id: 5b1c3a7e-0000-4000-8000-000000000004
+status: experimental
+description: Conexão de saída para portas usadas por frameworks de C2, fora das redes privadas.
+author: XDR Platform
+date: 2026-12-04
+tags:
+  - attack.command-and-control
+  - attack.t1571
+logsource:
+  category: network_connection
+detection:
+  selection:
+    DestinationPort:
+      - 4444
+      - 1337
+      - 31337
+  filter_private:
+    DestinationIp|cidr:
+      - '10.0.0.0/8'
+      - '172.16.0.0/12'
+      - '192.168.0.0/16'
+      - '127.0.0.0/8'
+  condition: selection and not filter_private
+level: medium

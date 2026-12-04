@@ -7,8 +7,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def test_env_example_only_has_placeholders():
     for line in (ROOT / ".env.example").read_text().splitlines():
-        if any(k in line for k in ("PASSWORD=", "SECRET=")):
-            assert "CHANGE_ME" in line, line
+        key, _, value = line.partition("=")
+        if any(k in key for k in ("PASSWORD", "SECRET", "API_KEY")):
+            assert value == "" or value.startswith("CHANGE_ME"), line
 
 
 def test_compose_has_no_literal_passwords_and_pinned_images():
