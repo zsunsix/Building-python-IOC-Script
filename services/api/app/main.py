@@ -1,12 +1,15 @@
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api import agents, alerts, audit, auth, iocs
+from app.api import agents, alerts, audit, auth, intel, iocs
+from libs.common.cache import build_cache
 from libs.common.config import get_settings
 from libs.common.telemetry import setup_tracing
+from libs.detection.yara_engine import YaraEngine
 from libs.events.bus import build_bus
 from libs.security.passwords import hash_password
 from libs.security.rbac import Role
@@ -34,11 +37,15 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(engine)
     bootstrap_admin()
     app.state.bus = build_bus(settings)
+    app.state.cache = build_cache(settings)
+    app.state.yara = YaraEngine(settings.yara_rules_dir)
+    app.state.http = httpx.Client()
     yield
+    app.state.http.close()
 
 
-app = FastAPI(title="XDR Platform", version="0.1.0", lifespan=lifespan)
-for r in (auth.router, iocs.router, alerts.router, agents.router, audit.router):
+app = FastAPI(title="XDR Platform", version="0.2.0", lifespan=lifespan)
+for r in (auth.router, iocs.router, alerts.router, agents.router, audit.router, intel.router):
     app.include_router(r)
 
 

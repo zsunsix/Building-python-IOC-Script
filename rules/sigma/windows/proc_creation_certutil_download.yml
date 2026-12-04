@@ -1,0 +1,23 @@
+title: Certutil usado para baixar arquivo
+id: 5b1c3a7e-0000-4000-8000-000000000002
+status: experimental
+description: certutil.exe com urlcache ou verifyctl e uma URL, técnica comum de download (LOLBin).
+author: XDR Platform
+date: 2026-12-04
+tags:
+  - attack.command-and-control
+  - attack.t1105
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_img:
+    Image|endswith: '\certutil.exe'
+  selection_cli:
+    CommandLine|contains:
+      - 'urlcache'
+      - 'verifyctl'
+  selection_url:
+    CommandLine|contains: 'http'
+  condition: all of selection_*
+level: high

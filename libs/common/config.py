@@ -14,6 +14,8 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite:///./xdr.db"
     redis_url: str = "redis://localhost:6379/0"
+    # "redis" no compose; "memory" em testes e desenvolvimento local.
+    cache_backend: str = "memory"
 
     # "kafka" em produção/compose, "memory" para testes e desenvolvimento local.
     event_bus: str = "memory"
@@ -35,6 +37,21 @@ class Settings(BaseSettings):
     sigma_rules_dir: str = "rules/sigma"
 
     otel_console: bool = False
+
+    # Threat intelligence (Fase 2). Cada feed só é ativado se a configuração existir.
+    intel_sync_interval: int = 3600
+    intel_first_sync_days: int = 30
+    misp_url: str | None = None
+    misp_api_key: str | None = None
+    misp_verify_tls: bool = True
+    misp_confidence: int = 70
+    otx_api_key: str | None = None
+    otx_confidence: int = 60
+    taxii_collection_url: str | None = None
+    taxii_username: str | None = None
+    taxii_password: str | None = None
+    taxii_confidence: int = 60
+    virustotal_api_key: str | None = None
 
 
 @lru_cache

@@ -1,0 +1,24 @@
+title: Reverse shell via /dev/tcp
+id: 5b1c3a7e-0000-4000-8000-000000000003
+status: experimental
+description: Shell redirecionado para /dev/tcp, padrão clássico de reverse shell em Linux.
+author: XDR Platform
+date: 2026-12-04
+tags:
+  - attack.execution
+  - attack.t1059.004
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  selection:
+    CommandLine|contains: '/dev/tcp/'
+  shells:
+    CommandLine|contains:
+      - 'bash -i'
+      - 'sh -i'
+      - 'exec '
+  filter_main_scanner:
+    User: 'nessus'
+  condition: selection and shells and not filter_main_scanner
+level: critical

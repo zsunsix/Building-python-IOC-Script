@@ -5,7 +5,7 @@ coletam eventos, a API publica no Kafka, o worker cruza com IOCs e regras Sigma,
 o risco e grava alertas no Postgres e no OpenSearch.
 
 > Isto é uma fundação para desenvolvimento e homologação, não um XDR pronto para produção.
-> Partes marcadas como **stub** estão indicadas no código e em [docs/roadmap.md](docs/roadmap.md).
+> Partes ainda limitadas estão indicadas no código e em [docs/roadmap.md](docs/roadmap.md).
 
 ```
 agente (psutil) ──POST /events──▶ API ──▶ Kafka: raw-events ──▶ worker
@@ -43,11 +43,26 @@ curl localhost:8000/alerts -H "Authorization: Bearer $TOKEN"
 
 O worker recarrega os IOCs do banco a cada 60 s.
 
+### Threat intelligence (Fase 2)
+
+Preencha no `.env` as fontes que você usa (`MISP_URL`/`MISP_API_KEY`, `OTX_API_KEY`,
+`TAXII_COLLECTION_URL`, `VIRUSTOTAL_API_KEY`). O serviço `intel` sincroniza os feeds para
+a tabela de IOCs a cada `INTEL_SYNC_INTERVAL` segundos; um gerente pode forçar com
+`POST /intel/sync`.
+
+```bash
+curl localhost:8000/intel/feeds -H "Authorization: Bearer $TOKEN"          # estado dos feeds
+curl localhost:8000/enrich/hash/<sha256> -H "Authorization: Bearer $TOKEN"  # VirusTotal
+curl -X POST localhost:8000/scan -H "Authorization: Bearer $TOKEN" -F file=@amostra.bin  # YARA + IOC + VT
+python -m services.intel.sync_service --once                                # sincroniza uma vez
+```
+
 ### Agente
 
 ```bash
 pip install -r agent/requirements.txt
 python -m agent.linux.agent --once                                   # só imprime
+python -m agent.linux.agent --once --yara-rules rules/yara           # + YARA nos executáveis
 XDR_API_URL=http://localhost:8000 XDR_TOKEN=$TOKEN python -m agent.linux.agent
 ```
 
@@ -70,12 +85,14 @@ Os testes usam SQLite e um barramento em memória, então não precisam de Docke
 |---|---|
 | `services/api/app` | FastAPI: rotas, schemas, dependências de auth/RBAC |
 | `services/worker` | Consumidor Kafka de detecção |
+| `services/intel` | Sincronização de MISP, OTX e TAXII |
 | `libs/common` | Configuração (`.env`) e OpenTelemetry |
 | `libs/security` | JWT, RBAC, senhas (bcrypt), MFA TOTP |
 | `libs/events` | Barramento Kafka / em memória e nomes dos tópicos |
 | `libs/schemas` | Modelos de evento (`RawEvent`, `Match`, `Detection`) |
 | `libs/storage` | SQLAlchemy: `User`, `IOC`, `Alert`, `Agent`, `AuditLog`, `MFASecret` |
-| `libs/detection` | IOC matching, correlação/risk score, YARA, Sigma (stub) |
+| `libs/detection` | IOC matching, correlação/risk score, YARA, Sigma (pySigma) |
+| `libs/intel` | Conectores MISP, OTX, TAXII 2.1, VirusTotal e sincronização |
 | `agent/` | Agentes psutil por sistema operacional |
 | `rules/` | Regras YARA e Sigma de exemplo |
 | `tests/` | unit, integration, security |
@@ -94,3 +111,7 @@ Os testes usam SQLite e um barramento em memória, então não precisam de Docke
 | GET / POST | `/agents` | viewer / analyst |
 | POST | `/events` | analyst |
 | GET | `/audit` | manager |
+| GET | `/intel/feeds` | viewer |
+| POST | `/intel/sync` | manager |
+| GET | `/enrich/{ip,domain,hash}/{valor}` | analyst |
+| POST | `/scan` (upload multipart) | analyst |

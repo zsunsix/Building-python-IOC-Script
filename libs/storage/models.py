@@ -73,3 +73,15 @@ class AuditLog(Base):
     action: Mapped[str] = mapped_column(String(128))
     target: Mapped[str | None] = mapped_column(String(256))
     timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class FeedState(Base):
+    """Estado da última sincronização de cada feed de threat intelligence."""
+
+    __tablename__ = "feed_state"
+
+    name: Mapped[str] = mapped_column(String(32), primary_key=True)
+    last_run: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_success: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_count: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[str | None] = mapped_column(Text)

@@ -1,0 +1,27 @@
+title: PowerShell com comando codificado
+id: 5b1c3a7e-0000-4000-8000-000000000001
+status: experimental
+description: Execução de PowerShell com -EncodedCommand, comum em malware e loaders.
+author: XDR Platform
+date: 2026-12-04
+tags:
+  - attack.execution
+  - attack.t1059.001
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_img:
+    - Image|endswith:
+        - '\powershell.exe'
+        - '\pwsh.exe'
+    - OriginalFileName:
+        - 'PowerShell.EXE'
+        - 'pwsh.dll'
+  selection_cli:
+    CommandLine|windash|contains:
+      - ' -e '
+      - ' -enc '
+      - ' -encodedcommand '
+  condition: all of selection_*
+level: high
