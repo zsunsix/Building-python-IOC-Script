@@ -198,3 +198,21 @@ def test_sync_feed_tracks_state(session_factory):
         st = db.get(FeedState, "fake")
         assert st.last_error == "caiu" and st.last_count == 1
         assert db.scalars(select(IOC)).one().value == "192.0.2.50"
+
+
+def test_sslbl_ja3_feed():
+    from libs.intel.sslbl import SSLBLJA3Feed
+
+    csv_text = (
+        "# abuse.ch SSLBL JA3\n# ja3_md5,Firstseen,Lastseen,Listingreason\n"
+        "e7d705a3286e19ea42f587b344ee6865,2017-07-14 18:08:15,2019-07-27 20:42:54,Dridex\n"
+        "nao-e-md5,2017-07-14,2019-07-27,Lixo\n"
+    )
+    feed = SSLBLJA3Feed(client(lambda r: httpx.Response(200, text=csv_text)))
+    [e] = feed.fetch(None)
+    assert (e.type, e.value, e.source) == ("ja3", "e7d705a3286e19ea42f587b344ee6865", "sslbl:Dridex")
+
+
+def test_memory_cache_incr():
+    c = MemoryCache()
+    assert [c.incr("k", 60) for _ in range(3)] == [1, 2, 3]

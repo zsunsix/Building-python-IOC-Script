@@ -25,13 +25,15 @@ class RawEvent(BaseModel):
     remote_ip: str | None = None
     domain: str | None = None
     file_hash: str | None = None
+    file_path: str | None = None
+    ja3: str | None = None  # fingerprint TLS do cliente (MD5 de 32 hex)
     data: dict[str, Any] = Field(default_factory=dict)
 
 
 class Match(BaseModel):
     """Uma detecção individual (IOC, YARA ou Sigma)."""
 
-    engine: str  # ioc | yara | sigma
+    engine: str  # ioc | yara | sigma | virustotal | dga | ml
     rule: str
     score: int = Field(ge=0, le=100)
     detail: str | None = None

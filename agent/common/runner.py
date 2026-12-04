@@ -17,7 +17,7 @@ import httpx
 from agent.common.collector import FileScanner, build_events, os_name
 
 
-def main(expected_os: str) -> None:
+def main(expected_os: str, extra_collector=None) -> None:
     parser = argparse.ArgumentParser(description=f"Agente XDR ({expected_os})")
     parser.add_argument("--agent-id", default=os.getenv("XDR_AGENT_ID", socket.gethostname()))
     parser.add_argument("--interval", type=int, default=int(os.getenv("XDR_INTERVAL", "60")))
@@ -47,6 +47,8 @@ def main(expected_os: str) -> None:
     headers = {"Authorization": f"Bearer {token}"} if token else {}
     while True:
         events = build_events(args.agent_id, scanner)
+        if extra_collector is not None:
+            events += extra_collector(args.agent_id)
         if api:
             r = httpx.post(f"{api}/events", json=events, headers=headers, timeout=30)
             print(f"{len(events)} eventos enviados: HTTP {r.status_code}")

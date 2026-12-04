@@ -10,6 +10,7 @@ FIELDS_BY_TYPE = {
     "domain": ("domain",),
     "hash": ("file_hash",),
     "process": ("process",),
+    "ja3": ("ja3",),
 }
 
 
