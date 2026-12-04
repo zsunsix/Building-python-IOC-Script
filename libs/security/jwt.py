@@ -7,11 +7,12 @@ import jwt
 from libs.common.config import Settings
 
 
-def create_token(subject: str, role: str, settings: Settings) -> str:
+def create_token(subject: str, role: str, settings: Settings, tenant_id: int | None = None) -> str:
     now = datetime.now(UTC)
     payload = {
         "sub": subject,
         "role": role,
+        "tid": tenant_id,  # informativo: o tenant efetivo sempre vem do banco
         "iat": now,
         "exp": now + timedelta(minutes=settings.jwt_expire_minutes),
     }

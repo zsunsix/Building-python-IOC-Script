@@ -70,6 +70,19 @@ Além de IOC, Sigma e YARA, o worker roda o detector de **DGA**, compara **JA3**
 (o feed SSLBL da abuse.ch traz JA3 de malware) e mantém um **baseline por host** que
 sinaliza pares de processos e conexões raros e linhas de comando atípicas.
 
+### Fase 4: multi-tenant, casos, SOAR e hunting
+
+- **Tenants**: o admin criado na primeira subida é superusuário da plataforma e cria novos
+  tenants com `POST /tenants` (já com o admin do tenant). Cada usuário só vê os dados do seu tenant.
+- **Casos**: `POST /cases` (com `alert_ids`), comentários em `/cases/{id}/comments`,
+  `PATCH /cases/{id}` para status/responsável.
+- **SOAR**: playbooks em `rules/playbooks/*.yml` rodam no worker a cada alerta. Ações no
+  endpoint ficam em `awaiting_approval` até um manager aprovar
+  (`POST /response/actions/{id}/approve`). O agente só executa com `--allow-response`.
+- **Hunting**: `POST /hunt/query` com sintaxe Lucene (ex.: `process:powershell.exe AND host:WS01`)
+  e `POST /hunt/sigma` para rodar uma regra Sigma sobre o histórico.
+- **Banco**: as migrações (Alembic) rodam sozinhas na subida; bancos antigos são atualizados.
+
 ### Agente
 
 ```bash
@@ -77,6 +90,7 @@ pip install -r agent/requirements.txt
 python -m agent.linux.agent --once                                   # só imprime
 python -m agent.linux.agent --once --yara-rules rules/yara           # + YARA nos executáveis
 XDR_API_URL=http://localhost:8000 XDR_TOKEN=$TOKEN python -m agent.linux.agent
+sudo -E python -m agent.linux.agent --allow-response   # também executa ações de resposta aprovadas
 ```
 
 `agent.windows.agent` e `agent.macos.agent` funcionam igual. No Windows, `--sysmon`
@@ -104,7 +118,9 @@ Os testes usam SQLite e um barramento em memória, então não precisam de Docke
 | `libs/security` | JWT, RBAC, senhas (bcrypt), MFA TOTP |
 | `libs/events` | Barramento Kafka / em memória e nomes dos tópicos |
 | `libs/schemas` | Modelos de evento (`RawEvent`, `Match`, `Detection`) |
-| `libs/storage` | SQLAlchemy: `User`, `IOC`, `Alert`, `Agent`, `AuditLog`, `MFASecret` |
+| `libs/storage` | Modelos SQLAlchemy e migrações Alembic |
+| `libs/soar` | Playbooks e executor de ações |
+| `libs/hunt` | Indexação de eventos e buscas no OpenSearch |
 | `libs/detection` | IOC, correlação/risk score, YARA, Sigma (pySigma), DGA, JA3 |
 | `libs/parsers` | Sysmon, SilkETW (ETW) e Suricata EVE |
 | `libs/ml` | Baseline por host e outlier de linha de comando |
@@ -128,7 +144,15 @@ Os testes usam SQLite e um barramento em memória, então não precisam de Docke
 | POST | `/events` | analyst |
 | POST | `/ingest/{sysmon,silketw,suricata}` | analyst |
 | GET | `/audit` | manager |
+| GET / POST | `/tenants` | superusuário |
+| GET / POST / PATCH | `/cases`, `/cases/{id}`, `/cases/{id}/comments`, `/cases/{id}/alerts` | viewer / analyst |
+| PATCH | `/alerts/{id}` (status) | analyst |
+| GET | `/playbooks` | viewer |
+| GET / POST | `/response/actions` | viewer / analyst |
+| POST | `/response/actions/{id}/approve`, `/reject` | manager |
+| GET | `/response/agent/{agent_id}/pending` (usado pelo agente) | analyst |
+| POST | `/hunt/query`, `/hunt/sigma`, `/hunt/saved`, `/hunt/saved/{id}/run` | analyst |
 | GET | `/intel/feeds` | viewer |
-| POST | `/intel/sync` | manager |
+| POST | `/intel/sync` | superusuário |
 | GET | `/enrich/{ip,domain,hash}/{valor}` | analyst |
 | POST | `/scan` (upload multipart) | analyst |

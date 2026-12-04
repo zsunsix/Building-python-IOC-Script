@@ -1,0 +1,12 @@
+name: Bloquear C2 visto pelo IDS
+description: "Alerta de IDS ou JA3 malicioso: bloqueia IP, domínio e JA3 e notifica."
+trigger:
+  min_severity: high
+  engines: [ids, ioc]
+  event_types: [tls, ids_alert, dns, network]
+actions:
+  - type: block_ioc
+    params:
+      types: [ip, domain, ja3]
+      confidence: 85
+  - type: notify_webhook

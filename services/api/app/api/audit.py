@@ -9,5 +9,6 @@ router = APIRouter(tags=["audit"])
 
 
 @router.get("/audit", response_model=list[AuditOut])
-def list_audit(db: DB, limit: int = 200, _: User = Depends(require(Role.MANAGER))):
-    return db.query(AuditLog).order_by(AuditLog.id.desc()).limit(min(limit, 1000)).all()
+def list_audit(db: DB, limit: int = 200, user: User = Depends(require(Role.MANAGER))):
+    q = db.query(AuditLog).filter_by(tenant_id=user.tenant_id)
+    return q.order_by(AuditLog.id.desc()).limit(min(limit, 1000)).all()

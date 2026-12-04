@@ -16,6 +16,7 @@ class RawEvent(BaseModel):
 
     event_id: str = Field(default_factory=lambda: uuid4().hex)
     agent_id: str
+    tenant_id: int | None = None  # definido pela API a partir do token; nunca confie no agente
     host: str | None = None
     event_type: str  # process | network | file | dns ...
     timestamp: datetime = Field(default_factory=_now)

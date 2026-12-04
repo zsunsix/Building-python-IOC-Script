@@ -8,7 +8,7 @@ from typing import Literal
 import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, UploadFile, status
 
-from app.core.deps import DB, audit, require
+from app.core.deps import DB, audit, require, require_superuser, visible_iocs
 from libs.common.config import get_settings
 from libs.detection.correlation import calculate_risk, severity_for
 from libs.detection.yara_engine import MAX_SCAN_BYTES
@@ -42,12 +42,13 @@ def list_feeds(db: DB, _: User = Depends(require(Role.VIEWER))):
 
 
 @router.post("/intel/sync", status_code=202)
-def trigger_sync(background: BackgroundTasks, db: DB, user: User = Depends(require(Role.MANAGER))):
+def trigger_sync(background: BackgroundTasks, db: DB, user: User = Depends(require_superuser)):
+    """Os feeds alimentam IOCs globais (de todos os tenants), por isso só o superusuário sincroniza."""
     feeds = [f.name for f in build_feeds(get_settings())]
     if not feeds:
         raise HTTPException(status.HTTP_409_CONFLICT, "Nenhum feed configurado")
     background.add_task(sync_all, get_settings(), SessionLocal)
-    audit(db, user.username, "intel.sync", ",".join(feeds))
+    audit(db, user, "intel.sync", ",".join(feeds))
     db.commit()
     return {"feeds": feeds}
 
@@ -74,8 +75,8 @@ def enrich(
         result = vt.lookup(ioc_type, value)
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
-    known = db.query(IOC).filter_by(type=ioc_type, value=result.value).first()
-    audit(db, user.username, "intel.enrich", f"{ioc_type}:{result.value}")
+    known = db.query(IOC).filter(visible_iocs(user)).filter_by(type=ioc_type, value=result.value).first()
+    audit(db, user, "intel.enrich", f"{ioc_type}:{result.value}")
     db.commit()
     return {
         **asdict(result),
@@ -99,7 +100,7 @@ def scan_sample(
     sha256 = hashlib.sha256(data).hexdigest()
 
     matches: list[Match] = list(request.app.state.yara.scan_bytes(data))
-    known = db.query(IOC).filter_by(type="hash", value=sha256).first()
+    known = db.query(IOC).filter(visible_iocs(user)).filter_by(type="hash", value=sha256).first()
     if known:
         matches.append(Match(engine="ioc", rule=f"hash:{sha256}", score=known.confidence, detail=known.source))
 
@@ -117,6 +118,7 @@ def scan_sample(
     if matches:
         top = max(matches, key=lambda m: m.score)
         alert = Alert(
+            tenant_id=user.tenant_id,
             title=f"SCAN {top.engine.upper()}: {top.rule}"[:256],
             severity=severity_for(risk),
             risk_score=risk,
@@ -125,7 +127,7 @@ def scan_sample(
         db.add(alert)
         db.flush()
         alert_id = alert.id
-    audit(db, user.username, "scan.upload", f"{file.filename}:{sha256}")
+    audit(db, user, "scan.upload", f"{file.filename}:{sha256}")
     db.commit()
     return {
         "filename": file.filename,
