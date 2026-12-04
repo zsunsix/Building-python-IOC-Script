@@ -1,5 +1,8 @@
 psutil==7.2.2
 httpx==0.29.0
 pydantic==2.14.4
+defusedxml==0.7.1
 # Opcional, para --yara-rules:
 # yara-python==4.5.4
+# Opcional no Windows, para --sysmon:
+# pywin32

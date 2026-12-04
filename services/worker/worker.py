@@ -11,10 +11,11 @@ import time
 import httpx
 from pydantic import ValidationError
 
+from libs.common.cache import build_cache
 from libs.common.config import Settings, get_settings
 from libs.common.telemetry import setup_tracing
 from libs.detection.ioc import IOCEntry, IOCIndex
-from libs.detection.pipeline import analyze
+from libs.detection.pipeline import Detector, analyze, build_detectors, yara_from_event
 from libs.detection.sigma_engine import SigmaEngine
 from libs.events.bus import TOPIC_ALERTS, TOPIC_DETECTIONS, TOPIC_RAW_EVENTS, EventBus, build_bus
 from libs.schemas.events import Detection, RawEvent
@@ -67,13 +68,20 @@ def index_alert(alert: Alert, settings: Settings) -> None:
         log.warning("Falha ao indexar alerta %s no OpenSearch: %s", alert.id, exc)
 
 
-def handle(message: dict, iocs: IOCIndex, sigma: SigmaEngine, bus: EventBus, settings: Settings) -> Detection | None:
+def handle(
+    message: dict,
+    iocs: IOCIndex,
+    sigma: SigmaEngine,
+    bus: EventBus,
+    settings: Settings,
+    detectors: list[Detector] | None = None,
+) -> Detection | None:
     try:
         event = RawEvent.model_validate(message)
     except ValidationError as exc:
         log.warning("Evento inválido descartado: %s", exc.errors()[:1])
         return None
-    det = analyze(event, iocs, sigma)
+    det = analyze(event, iocs, sigma, detectors if detectors is not None else [yara_from_event])
     if det is None:
         return None
     bus.publish(TOPIC_DETECTIONS, det.model_dump(mode="json"))
@@ -91,6 +99,7 @@ def run() -> None:
     Base.metadata.create_all(engine)
     bus = build_bus(settings)
     sigma = SigmaEngine(settings.sigma_rules_dir)
+    detectors = build_detectors(settings, build_cache(settings))
     iocs, loaded_at = load_iocs(), time.monotonic()
     log.info("Worker iniciado: %d IOCs, %d regras Sigma", len(iocs), len(sigma.rules))
 
@@ -99,7 +108,7 @@ def run() -> None:
             iocs, loaded_at = load_iocs(), time.monotonic()
         with tracer.start_as_current_span("detect"):
             try:
-                handle(message, iocs, sigma, bus, settings)
+                handle(message, iocs, sigma, bus, settings, detectors)
             except Exception:
                 log.exception("Erro processando evento")
 

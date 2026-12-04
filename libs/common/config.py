@@ -52,6 +52,14 @@ class Settings(BaseSettings):
     taxii_password: str | None = None
     taxii_confidence: int = 60
     virustotal_api_key: str | None = None
+    sslbl_ja3_enabled: bool = False
+    sslbl_confidence: int = 75
+
+    # Detecção avançada (Fase 3).
+    dga_threshold: float = 0.8
+    dga_allowlist: str = ""  # sufixos separados por vírgula, ex.: "crwdcntrl.net,empresa.com.br"
+    ml_enabled: bool = True
+    ml_min_host_events: int = 500
 
 
 @lru_cache

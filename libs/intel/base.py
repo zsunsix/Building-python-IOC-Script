@@ -1,6 +1,6 @@
 """Base dos conectores de threat intelligence.
 
-Cada feed devolve uma lista de IOCEntry normalizada (tipos: ip, domain, hash), que o
+Cada feed devolve uma lista de IOCEntry normalizada (tipos: ip, domain, hash, ja3), que o
 serviço de sincronização grava na tabela `iocs`.
 """
 
@@ -42,6 +42,9 @@ def normalize(ioc_type: str, value: str, confidence: int, source: str) -> IOCEnt
             return None
     elif ioc_type == "hash":
         if not _HASH_RE.match(value):
+            return None
+    elif ioc_type == "ja3":
+        if not re.fullmatch(r"[0-9a-f]{32}", value):
             return None
     else:
         return None

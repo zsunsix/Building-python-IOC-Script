@@ -13,6 +13,7 @@ from libs.detection.ioc import IOCEntry
 from libs.intel.base import FeedError, IntelFeed
 from libs.intel.misp import MISPFeed
 from libs.intel.otx import OTXFeed
+from libs.intel.sslbl import SSLBLJA3Feed
 from libs.intel.taxii import TAXIIFeed
 from libs.storage.models import IOC, FeedState
 
@@ -38,6 +39,8 @@ def build_feeds(settings: Settings, client: httpx.Client | None = None) -> list[
                 settings.taxii_confidence,
             )
         )
+    if settings.sslbl_ja3_enabled:
+        feeds.append(SSLBLJA3Feed(client, settings.sslbl_confidence))
     return feeds
 
 

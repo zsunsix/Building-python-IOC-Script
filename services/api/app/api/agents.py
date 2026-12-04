@@ -1,10 +1,13 @@
 from datetime import UTC, datetime
+from typing import Any, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Body, Depends, Query
+from pydantic import ValidationError
 
 from app.core.deps import DB, audit, get_bus, require
 from app.schemas import AgentIn, AgentOut
 from libs.events.bus import TOPIC_RAW_EVENTS, EventBus
+from libs.parsers.registry import PARSERS
 from libs.schemas.events import RawEvent
 from libs.security.rbac import Role
 from libs.storage.models import Agent, User
@@ -42,3 +45,36 @@ def ingest_events(
     for event in events:
         bus.publish(TOPIC_RAW_EVENTS, event.model_dump(mode="json"))
     return {"accepted": len(events)}
+
+
+@router.post("/ingest/{source}", status_code=202)
+def ingest_external(
+    source: Literal["sysmon", "silketw", "suricata"],
+    records: list[dict[str, Any] | str] = Body(..., max_length=5000),
+    agent_id: str = Query(..., min_length=1, max_length=64),
+    host: str | None = Query(None, max_length=256),
+    bus: EventBus = Depends(get_bus),
+    _: User = Depends(require(Role.ANALYST)),
+):
+    """Recebe telemetria de fontes externas e converte para o formato interno.
+
+    - sysmon: eventos em XML (string) ou JSON do Winlogbeat;
+    - silketw: linhas JSON do SilkETW (ETW);
+    - suricata: linhas do eve.json (tls/JA3, dns, alert).
+    Registros que o parser não reconhece são contados em `skipped`.
+    """
+    parser = PARSERS[source]
+    accepted = skipped = 0
+    for record in records:
+        parsed = parser(record, agent_id, host)
+        if parsed is None:
+            skipped += 1
+            continue
+        try:
+            event = RawEvent.model_validate(parsed)
+        except ValidationError:
+            skipped += 1
+            continue
+        bus.publish(TOPIC_RAW_EVENTS, event.model_dump(mode="json"))
+        accepted += 1
+    return {"accepted": accepted, "skipped": skipped}

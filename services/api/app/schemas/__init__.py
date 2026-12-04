@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from libs.security.rbac import Role
 
-IOCType = Literal["ip", "domain", "hash", "process"]
+IOCType = Literal["ip", "domain", "hash", "process", "ja3"]
 
 
 class LoginIn(BaseModel):

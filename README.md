@@ -57,6 +57,19 @@ curl -X POST localhost:8000/scan -H "Authorization: Bearer $TOKEN" -F file=@amos
 python -m services.intel.sync_service --once                                # sincroniza uma vez
 ```
 
+### Telemetria externa (Fase 3)
+
+`POST /ingest/{sysmon|silketw|suricata}?agent_id=...&host=...` recebe uma lista de registros
+e converte para o formato interno:
+
+- **Sysmon**: XML do evento ou JSON do Winlogbeat. Ou rode o agente Windows com `--sysmon`.
+- **ETW**: linhas JSON do [SilkETW](https://github.com/mandiant/SilkETW).
+- **Suricata**: linhas do `eve.json` (TLS com JA3, DNS e alertas de IDS).
+
+Além de IOC, Sigma e YARA, o worker roda o detector de **DGA**, compara **JA3** com IOCs
+(o feed SSLBL da abuse.ch traz JA3 de malware) e mantém um **baseline por host** que
+sinaliza pares de processos e conexões raros e linhas de comando atípicas.
+
 ### Agente
 
 ```bash
@@ -66,7 +79,8 @@ python -m agent.linux.agent --once --yara-rules rules/yara           # + YARA no
 XDR_API_URL=http://localhost:8000 XDR_TOKEN=$TOKEN python -m agent.linux.agent
 ```
 
-`agent.windows.agent` e `agent.macos.agent` funcionam igual.
+`agent.windows.agent` e `agent.macos.agent` funcionam igual. No Windows, `--sysmon`
+lê também o log do Sysmon (requer `pip install pywin32` e privilégio de administrador).
 
 ## Desenvolvimento
 
@@ -91,8 +105,10 @@ Os testes usam SQLite e um barramento em memória, então não precisam de Docke
 | `libs/events` | Barramento Kafka / em memória e nomes dos tópicos |
 | `libs/schemas` | Modelos de evento (`RawEvent`, `Match`, `Detection`) |
 | `libs/storage` | SQLAlchemy: `User`, `IOC`, `Alert`, `Agent`, `AuditLog`, `MFASecret` |
-| `libs/detection` | IOC matching, correlação/risk score, YARA, Sigma (pySigma) |
-| `libs/intel` | Conectores MISP, OTX, TAXII 2.1, VirusTotal e sincronização |
+| `libs/detection` | IOC, correlação/risk score, YARA, Sigma (pySigma), DGA, JA3 |
+| `libs/parsers` | Sysmon, SilkETW (ETW) e Suricata EVE |
+| `libs/ml` | Baseline por host e outlier de linha de comando |
+| `libs/intel` | Conectores MISP, OTX, TAXII 2.1, SSLBL (JA3), VirusTotal e sincronização |
 | `agent/` | Agentes psutil por sistema operacional |
 | `rules/` | Regras YARA e Sigma de exemplo |
 | `tests/` | unit, integration, security |
@@ -110,6 +126,7 @@ Os testes usam SQLite e um barramento em memória, então não precisam de Docke
 | GET | `/detections` | viewer |
 | GET / POST | `/agents` | viewer / analyst |
 | POST | `/events` | analyst |
+| POST | `/ingest/{sysmon,silketw,suricata}` | analyst |
 | GET | `/audit` | manager |
 | GET | `/intel/feeds` | viewer |
 | POST | `/intel/sync` | manager |

@@ -22,8 +22,20 @@
       tratamento do limite de 4 consultas/min.
 - Tipos de IOC suportados pelos feeds: ip, domain, hash. URLs ainda são ignoradas.
 
-## Fase 3
-ETW, Sysmon, DGA, JA3, ML.
+## Fase 3 (concluída)
+- [x] Sysmon: parser (XML, Winlogbeat JSON ou plano) que mantém os campos originais, então
+      regras Sigma para Sysmon funcionam direto; coletor no agente Windows (`--sysmon`,
+      pywin32) com marcador do último EventRecordID; `POST /ingest/sysmon`.
+- [x] ETW: ingestão da saída JSON do SilkETW (`POST /ingest/silketw`), com mapeamento de
+      Kernel-Process, DNS-Client, PowerShell (ScriptBlockText) e Kernel-Network.
+      Não há consumidor ETW nativo em Python no agente.
+- [x] JA3: cálculo a partir do ClientHello (`libs/detection/ja3.py`), IOC do tipo `ja3`,
+      feed abuse.ch SSLBL e ingestão do EVE JSON do Suricata (TLS/JA3, DNS e alertas de IDS).
+- [x] DGA: modelo de bigramas + entropia, limiar e allowlist configuráveis. Não pega DGAs
+      baseados em dicionário.
+- [x] ML: baseline online por host (pares pai -> filho e processo -> porta raros, depois
+      de um aquecimento) e outlier de linha de comando por processo (z-score de tamanho e
+      entropia). Estado no Redis. Scores baixos de propósito: somam risco com outros motores.
 
 ## Fase 4
 SOAR (playbooks no tópico `response`), Threat Hunting, Case Management, Multi-tenant.
